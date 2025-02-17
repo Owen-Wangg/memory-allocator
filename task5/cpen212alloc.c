@@ -199,6 +199,7 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
 
             //update the old block size
             oldBlock->size = totalSize;
+            setBlockAllocated(oldBlock, true); //assigning size clears the allocated bit
             setBlockFooter(oldBlock);
         }
 
@@ -216,6 +217,7 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
         if (combinedSize >= totalSize) {
             //merge with next block
             oldBlock->size = combinedSize;
+            setBlockAllocated(oldBlock, true);
             setBlockFooter(oldBlock);
 
             //if remaining space split the block
@@ -228,6 +230,7 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
 
                 //update old block size
                 oldBlock->size = totalSize;
+                setBlockAllocated(oldBlock, true);
                 setBlockFooter(oldBlock);
             }
 
@@ -252,6 +255,7 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
 
                 //merge w previous block
                 prevBlock->size = combinedSize;
+                setBlockAllocated(prevBlock, true);
                 setBlockFooter(prevBlock);
 
                 //if remaining space split the block
@@ -264,6 +268,7 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
 
                     //update prev block size
                     prevBlock->size = totalSize;
+                    setBlockAllocated(prevBlock, true);
                     setBlockFooter(prevBlock);
                 }
 
