@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include "cpen212alloc.h"
 #include "cpen212common.h"
@@ -69,6 +70,11 @@ void *cpen212_alloc(void *heap_handle, size_t nbytes) {
 
     //start from first block (after the heap size)
     blockHeader *current = (blockHeader *)((char *)heap_handle + sizeof(size_t));
+
+    //reject requests whose aligned size plus header and footer would overflow size_t
+    if (nbytes > SIZE_MAX - 7 - sizeof(blockHeader) - sizeof(size_t)) {
+        return NULL;
+    }
 
     //make sure the requested size is 8-byte aligned
     size_t alignedSize = (nbytes + 7) & ~7;
@@ -169,6 +175,11 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
     blockHeader *oldBlock = (blockHeader *)((char *)prev - sizeof(blockHeader));
     size_t oldSize = getBlockSize(oldBlock) - sizeof(blockHeader) - sizeof(size_t);
 
+    //reject requests whose aligned size plus header and footer would overflow size_t
+    if (nbytes > SIZE_MAX - 7 - sizeof(blockHeader) - sizeof(size_t)) {
+        return NULL;
+    }
+
     //calc new total size needed (payload + header + footer)
     size_t alignedSize = (nbytes + 7) & ~7; //ensure 8-byte alignment
     size_t totalSize = alignedSize + sizeof(blockHeader) + sizeof(size_t);
@@ -234,6 +245,11 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
             size_t combinedSize = getBlockSize(prevBlock) + getBlockSize(oldBlock);
 
             if (combinedSize >= totalSize) {
+                //move the existing data down into the previous block first;
+                //the regions can overlap, so memmove is required
+                void *newPayload = (char *)prevBlock + sizeof(blockHeader);
+                memmove(newPayload, prev, oldSize);
+
                 //merge w previous block
                 prevBlock->size = combinedSize;
                 setBlockFooter(prevBlock);
@@ -251,7 +267,7 @@ void *cpen212_realloc(void *heap_handle, void *prev, size_t nbytes) {
                     setBlockFooter(prevBlock);
                 }
 
-                return (void *)((char *)prevBlock + sizeof(blockHeader)); //return new pointer
+                return newPayload; //return new pointer
             }
         }
     }
